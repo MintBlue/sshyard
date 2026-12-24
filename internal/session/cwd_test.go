@@ -53,6 +53,8 @@ func TestCwdScript(t *testing.T) {
 // running the script started is the shell, not the sftp server beside
 // it, the program the shell runs or the script's own login shell; with
 // two such, it cannot tell.
+// @version v2026.12.24.001
+// @reason Verify the same uniqueness requirement when an accepted tag disappears.
 func TestCwdScriptUntagged(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no sh")
@@ -73,18 +75,22 @@ func TestCwdScriptUntagged(t *testing.T) {
 	proc("103", "100", "sftp-server", "pipe:[7]", "/root")
 	proc("300", "100", "bash", "pipe:[8]", "/root")
 	proc("301", "300", "sh", "pipe:[8]", "/root")
-	run := func() (string, error) {
-		script := strings.Replace(cwdScript(""), "p=/proc", "p="+root, 1)
-		script = strings.Replace(script, "m=$$", "m=301", 1)
+	run := func(tag string) (string, error) {
+		script := strings.ReplaceAll(liveCwdBody(tag), "p=/proc", "p="+root)
+		script = strings.ReplaceAll(script, "m=$$", "m=301")
 		out, err := exec.Command("sh", "-c", script).Output()
 		return strings.TrimSpace(string(out)), err
 	}
-	if d, err := run(); err != nil || d != "/srv/app" {
-		t.Fatalf("%q %v", d, err)
+	for _, tag := range []string{"", "0123abcd"} {
+		if d, err := run(tag); err != nil || d != "/srv/app" {
+			t.Fatalf("tag %q: %q %v", tag, d, err)
+		}
 	}
 	proc("104", "100", "zsh", "/dev/pts/1", "/home")
-	if d, err := run(); err == nil {
-		t.Fatalf("two shells: %q", d)
+	for _, tag := range []string{"", "0123abcd"} {
+		if d, err := run(tag); err == nil || d != "" {
+			t.Fatalf("two shells, tag %q: %q", tag, d)
+		}
 	}
 }
 

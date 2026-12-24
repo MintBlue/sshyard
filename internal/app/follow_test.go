@@ -408,3 +408,52 @@ func TestFilesFollowProbeAfterEnter(t *testing.T) {
 		t.Error("read again with no Enter")
 	}
 }
+
+// TestFilesFollowProbeRecovery checks that a temporary inability to identify
+// the shell does not disable directory following for the whole connection.
+// @version v2026.12.24.001
+func TestFilesFollowProbeRecovery(t *testing.T) {
+	var dir atomic.Value
+	dir.Store("")
+	var reads atomic.Int32
+	a, tt, fc, root := filesPaneOn(t, func(srv *sshtest.Server) {
+		srv.RefuseEnv = true
+		srv.Exec = func(ch ssh.Channel, cmd string) int {
+			if !strings.HasPrefix(cmd, "sh -c ") || !strings.Contains(cmd, "/fd/0") {
+				return 127
+			}
+			reads.Add(1)
+			d := dir.Load().(string)
+			if d == "" {
+				return 1
+			}
+			io.WriteString(ch, d+"\n")
+			return 0
+		}
+	})
+	h, _ := a.store.Get(fc.host.ID)
+	h.CwdFollow = true
+	if _, err := a.store.Update(h); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(root, "app", "log"), "x")
+	target := sftpsvc.RemoteJoin(fc.fs.remote.dir, "app")
+	tc := terminalBeside(t, a, tt, fc)
+	waitFor(t, tt, "initial probe failures", func() bool {
+		tt.Advance(probeEvery)
+		return tc.probe == probeFailed
+	})
+	before := reads.Load()
+	dir.Store(target)
+	if err := tc.s.Send([]byte("cd app\r")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Advance(probeAfterEnter)
+	waitFor(t, tt, "directory after recovery", func() bool {
+		return fc.fs.remote.dir == target
+	})
+	if reads.Load() != before+1 || tc.probeMiss != 0 {
+		t.Fatalf("unexpected retry count or failure state: %d reads, %d misses", reads.Load()-before, tc.probeMiss)
+	}
+}

@@ -95,9 +95,11 @@ func stateColor(tok theme.Tokens, st session.State) ui.Color {
 
 // tabLabel names a tab by its focused pane: its host, or what its
 // terminal reported as the settings choose (tabName).
+// @version v2026.12.24.001
+// @reason Mask IP addresses in titles that can now include a favorite's host address.
 func (a *App) tabLabel(t *layout.Tab) string {
 	if t.Title != "" {
-		return t.Title
+		return a.pv(t.Title)
 	}
 	cn := a.conns[t.Focused().ID]
 	if cn == nil {

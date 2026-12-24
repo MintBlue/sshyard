@@ -169,10 +169,23 @@ func probeAnswer(line, mark string) (out string, found, ok bool) {
 // at its prompt.
 var ErrNoShellIdle = errors.New("session: the shell's state could not be read")
 
-// ProbeCwd is ShellCwd for the session's shell on its connection, through
-// a probe shell kept open there between reads (probeShell).
+// liveCwdBody prefers the session tag. Some SSH servers accept the environment
+// request but the login shell loses the tag. In that case only the sole PTY
+// of this connection can identify the shell. Keep both checks in one request.
+// @version v2026.12.24.001
+func liveCwdBody(tag string) string {
+	if tag == "" {
+		return cwdBody("")
+	}
+	return "(" + cwdBody(tag) + ") || { " + cwdBody("") + "; }"
+}
+
+// ProbeCwd reads the directory of this session's running shell through a
+// probe shell kept open between reads (probeShell).
+// @version v2026.12.24.001
+// @reason Allow a unique PTY fallback for a live session without weakening explicit ShellCwd tag lookups.
 func (s *Session) ProbeCwd(ctx context.Context) (string, error) {
-	out, found, err := s.probeShell(ctx, cwdBody)
+	out, found, err := s.probeShell(ctx, liveCwdBody)
 	if err != nil {
 		return "", err
 	}

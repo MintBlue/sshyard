@@ -56,7 +56,7 @@ type probeState int
 const (
 	probeIdle probeState = iota
 	probeRunning
-	probeFailed // for this connect: not Linux, or the tag was refused
+	probeFailed // periodic reads paused until a following pane needs a fresh check
 )
 
 // following reports whether the Files pane cn follows the terminal: its
@@ -145,8 +145,10 @@ func (a *App) followCwd(c *ui.Context) {
 // no tag (session.ProbeCwd). It runs every probeEvery while a Files pane
 // follows the shell (follow), else every probeQuiet once found, and
 // probeAfterEnter after an Enter typed into the shell, which may have
-// changed it; not again on a connection where probeTries reads in a row
-// failed. It returns how soon it wants a frame again, 0 for never.
+// changed it. After probeTries misses, retry once per new submission while
+// Files follows. A success resumes polling. Return the next frame delay, or zero.
+// @version v2026.12.24.001
+// @reason Recover following after temporary probe failures without continuously polling unsupported servers.
 func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 	if tc.up.IsZero() || tc.s.Term.Cwd() != "" {
 		return 0
@@ -156,13 +158,13 @@ func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 		tc.probeConn, tc.probe, tc.probeAt, tc.probeMiss = connects, probeIdle, time.Time{}, 0
 		tc.probeRTT, tc.probeOK = 0, 0
 	}
-	if tc.probe == probeFailed {
-		return 0
-	}
 	if n := tc.s.Enters(); n != tc.enterSeen {
 		tc.enterSeen, tc.enterAt = n, now
 	}
-	if tc.probe != probeIdle {
+	if tc.probe == probeFailed && (!follow || tc.enterSeen == tc.probeEnters) {
+		return 0
+	}
+	if tc.probe == probeRunning {
 		return probeEvery
 	}
 	every := probeEvery
@@ -171,7 +173,14 @@ func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 	}
 	wait := every - now.Sub(tc.probeAt)
 	if tc.enterSeen != tc.probeEnters {
-		wait = min(wait, probeAfterEnter-now.Sub(tc.enterAt))
+		// Even if regular polling stopped long ago, give the command time
+		// to run before spending the single retry for this Enter.
+		after := probeAfterEnter - now.Sub(tc.enterAt)
+		if tc.probe == probeFailed {
+			wait = after
+		} else {
+			wait = min(wait, after)
+		}
 	}
 	if wait > 0 {
 		return wait
@@ -252,6 +261,8 @@ func (a *App) followAction(t *layout.Tab, n *layout.Node, cn *conn, m locales.Me
 // snippet that makes the shell say is a click away.
 // @version v2026.12.24.001
 // @reason Omit the missing-report notice while Files is showing the favorite it opened from.
+// @version v2026.12.24.002
+// @reason A startup shortcut cannot stand in for live directory updates after user commands.
 func (a *App) noReportView(c *ui.Context, t *layout.Tab, cn *conn, tok theme.Tokens, m locales.Messages) {
 	if !a.following(cn) {
 		return
@@ -267,7 +278,7 @@ func (a *App) noReportView(c *ui.Context, t *layout.Tab, cn *conn, tok theme.Tok
 			return
 		}
 		text, hidden = m.FollowSlow(), &cn.fs.slowHidden
-	} else if lead.cwd != "" || (lead.start != nil && cn.fs.favoriteStart != "" &&
+	} else if lead.s.UserEnters() == 0 && (lead.start != nil && cn.fs.favoriteStart != "" &&
 		lead.start.favorite == cn.fs.favoriteStart && cn.fs.remote.dir == cn.fs.favoriteStart) {
 		return
 	}

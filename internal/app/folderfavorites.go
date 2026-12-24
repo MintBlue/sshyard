@@ -105,6 +105,10 @@ func (a *App) folderFavoriteView(c *ui.Context, m locales.Messages) {
 // @version v2026.12.24.001
 // @version v2026.12.24.002
 // @reason Show the host-style card and keep the raw path and note accessible.
+// @version v2026.12.24.003
+// @reason Match host rows: a single click selects and a double click opens one shell.
+// @version v2026.12.24.004
+// @reason Offer the same Connect action from the favorite menu and on double click.
 func (a *App) folderFavoriteItems(c *ui.Context, m locales.Messages, tok theme.Tokens, h assets.Host, prefix string) {
 	for i, f := range h.FolderFavorites {
 		key := "folder:" + prefix + h.ID + ":" + f.Path
@@ -117,11 +121,14 @@ func (a *App) folderFavoriteItems(c *ui.Context, m locales.Messages, tok theme.T
 				}
 				row := ui.SidebarItem(c.Key("shortcut"), key, icons.Star.SVG, a.pv(f.Name)).Description(a.pv(tip))
 				a.hostCardOn(c, m, tok, row, key, h, &f)
-				if row.Clicked() {
-					a.openFolderFavorite(h.ID, f.Path, m)
+				connect := func() { a.openFolderFavorite(h.ID, f.Path, m) }
+				if row.DoubleClicked() {
+					connect()
 				}
 				a.contextMenu(row, func() []menuEntry {
 					return []menuEntry{
+						{Icon: icons.Run, Label: m.Connect(), Do: connect},
+						menuSep,
 						a.folderFavoriteEntry(h, f.Path, m),
 						{Icon: icons.Star, Label: m.RemoveFavorite(), Do: func() {
 							if err := a.store.SetFolderFavorite(h.ID, f, true); err != nil {
@@ -136,9 +143,12 @@ func (a *App) folderFavoriteItems(c *ui.Context, m locales.Messages, tok theme.T
 
 // openFolderFavorite rechecks the saved target and starts a separate terminal tab.
 // @version v2026.12.24.001
+// @version v2026.12.24.002
+// @reason Name the new tab after the host and favorite before starting the session and saving its layout.
 func (a *App) openFolderFavorite(host, dir string, m locales.Messages) {
 	h, ok := a.store.Get(host)
-	if _, saved := h.FolderFavorite(dir); !ok || !h.SSH() || !saved || !assets.ValidFolderPath(dir) {
+	f, saved := h.FolderFavorite(dir)
+	if !ok || !h.SSH() || !saved || !assets.ValidFolderPath(dir) {
 		a.toastError(m.FolderFavoriteShellFailed())
 		return
 	}
@@ -147,5 +157,6 @@ func (a *App) openFolderFavorite(host, dir string, m locales.Messages) {
 		a.toastError(m.ErrGeneric(securityErrorText(m, err)))
 		return
 	}
-	a.place(c, openAt{})
+	a.ws.Open(c.item()).Title = h.Label() + " · " + f.Name
+	a.shown(c)
 }

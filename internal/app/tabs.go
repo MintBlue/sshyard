@@ -650,6 +650,8 @@ func (a *App) paneMarks(m locales.Messages, cn *conn) []string {
 // tabTip is a tab's tip, shown at once under it: the host of each of its
 // panes, where it logs in and how its connection is; for a tab narrower
 // than the default also the name the user gave it and its marks.
+// @version v2026.12.24.001
+// @reason Apply the same privacy masking to the full title in a narrow tab's tip.
 func (a *App) tabTip(c *ui.Context, m locales.Messages, tok theme.Tokens, chip ui.Element, t *layout.Tab) {
 	ui.Overlay(c, func() {
 		tip := ui.Column(c.Key("tabtip")).AttachTo(chip, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0, 0, 0).
@@ -658,7 +660,7 @@ func (a *App) tabTip(c *ui.Context, m locales.Messages, tok theme.Tokens, chip u
 		narrow := a.settings.TabWidth != ""
 		tip.Children(func() {
 			if narrow && t.Title != "" {
-				ui.Text(c, t.Title).FontSize(theme.Body).FontWeight(600).SingleLine()
+				ui.Text(c, a.tabLabel(t)).FontSize(theme.Body).FontWeight(600).SingleLine()
 			}
 			for _, p := range t.Panes() {
 				cn := a.conns[p.Item.ID]
