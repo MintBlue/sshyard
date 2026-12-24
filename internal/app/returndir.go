@@ -105,19 +105,28 @@ func returnDirCmd(dir, start, shell string) string {
 // returnDirOn asks client's server for the user's shell and home, then
 // is the command taking the shell that starts in termDir back to dir, ""
 // for none (see returnDirCmd); a server that cannot tell gets none.
+// @version v2026.12.24.001
+// @reason Share shell detection with explicit folder favorites.
 func returnDirOn(ctx context.Context, client *ssh.Client, dir, termDir string) string {
+	shell, home := shellAndHome(ctx, client)
+	return returnDirCmd(dir, startDirOf(termDir, home), shell)
+}
+
+// shellAndHome reads the server's login shell and home for safe directory changes.
+// @version v2026.12.24.001
+func shellAndHome(ctx context.Context, client *ssh.Client) (shell, home string) {
 	ctx, cancel := context.WithTimeout(ctx, returnDirTimeout)
 	defer cancel()
 	var out bytes.Buffer
 	if err := session.Exec(ctx, client, returnDirScript, &out, nil); err != nil {
-		return ""
+		return "", ""
 	}
-	shell, home, _ := strings.Cut(strings.TrimRight(out.String(), "\r\n"), "\n")
+	shell, home, _ = strings.Cut(strings.TrimRight(out.String(), "\r\n"), "\n")
 	home = strings.TrimSpace(home)
 	if !path.IsAbs(home) {
 		home = ""
 	}
-	return returnDirCmd(dir, startDirOf(termDir, home), shell)
+	return shell, home
 }
 
 // keepsDir says whether c is a terminal whose folder is kept for the cd

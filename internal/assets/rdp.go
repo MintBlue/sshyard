@@ -15,7 +15,11 @@ type RDPOptions struct {
 	NoClipboard bool   `json:"noClipboard,omitempty"`
 }
 
-func (h Host) copyRDP() Host {
+// copyDetails detaches mutable desktop options and folder shortcuts from a stored host.
+// @version v2026.12.24.001
+// @reason Include folder favorites when returning a host.
+func (h Host) copyDetails() Host {
+	h.FolderFavorites = slices.Clone(h.FolderFavorites)
 	if h.RDP != nil {
 		options := *h.RDP
 		h.RDP = &options
@@ -23,10 +27,13 @@ func (h Host) copyRDP() Host {
 	return h
 }
 
+// cloneHosts copies hosts for lists and snapshots.
+// @version v2026.12.24.001
+// @reason Detach each host's folder favorites along with its desktop options.
 func cloneHosts(hosts []Host) []Host {
 	out := slices.Clone(hosts)
 	for i := range out {
-		out[i] = out[i].copyRDP()
+		out[i] = out[i].copyDetails()
 	}
 	return out
 }

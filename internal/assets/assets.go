@@ -98,13 +98,14 @@ type Host struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	// Protocol is how the host is reached; empty is SSH.
-	Protocol Protocol   `json:"protocol,omitempty"`
-	Address  string     `json:"address"`
-	Port     int        `json:"port"`
-	User     string     `json:"user"`
-	Group    string     `json:"group,omitempty"`
-	Favorite bool       `json:"favorite,omitempty"`
-	Auth     AuthMethod `json:"auth"`
+	Protocol        Protocol         `json:"protocol,omitempty"`
+	Address         string           `json:"address"`
+	Port            int              `json:"port"`
+	User            string           `json:"user"`
+	Group           string           `json:"group,omitempty"`
+	Favorite        bool             `json:"favorite,omitempty"`
+	FolderFavorites []FolderFavorite `json:"folderFavorites,omitempty"`
+	Auth            AuthMethod       `json:"auth"`
 	// Icon is the host's icon: one of the app's own, by its key after
 	// IconPrefix ("icon:database"), or a short text the user typed, as
 	// an emoji. Empty picks one from the address.
@@ -272,6 +273,8 @@ type FieldError struct {
 func (e *FieldError) Error() string { return fmt.Sprintf("assets: %s: %s", e.Field, e.Reason) }
 
 // Normalize trims the host's fields and fills defaults.
+// @version v2026.12.24.001
+// @reason Keep SSH folder favorites independent of input slices and omit them for other protocols.
 func (h *Host) Normalize() {
 	h.Name = strings.TrimSpace(h.Name)
 	h.Address = strings.TrimSpace(h.Address)
@@ -299,9 +302,11 @@ func (h *Host) Normalize() {
 		h.RDP = nil
 	}
 	if !h.SSH() {
+		h.FolderFavorites = nil
 		h.normalizeStream()
 	} else {
 		h.Serial, h.NewLine, h.LocalEcho, h.Backspace = nil, "", false, ""
+		h.FolderFavorites = slices.Clone(h.FolderFavorites)
 		h.TerminalDir, h.RemoteDir, h.LocalDir = cleanDir(h.TerminalDir), cleanDir(h.RemoteDir), cleanDir(h.LocalDir)
 		if h.FileProtocol == FileSCP {
 			h.SFTPSudo = false
@@ -661,11 +666,13 @@ func (s *Store) Len() int {
 }
 
 // Get returns the host of id.
+// @version v2026.12.24.001
+// @reason Return a detached copy of the host including folder favorites.
 func (s *Store) Get(id string) (Host, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if i := s.index(id); i >= 0 {
-		return s.hosts[i].copyRDP(), true
+		return s.hosts[i].copyDetails(), true
 	}
 	return Host{}, false
 }
@@ -775,6 +782,8 @@ func (s *Store) Add(h Host) (Host, error) {
 }
 
 // AddHost adds a host with a preallocated ID for its encrypted secrets.
+// @version v2026.12.24.001
+// @reason Return a detached copy of the host including folder favorites.
 func (s *Store) AddHost(h Host) (Host, error) {
 	if !ValidID(h.ID) {
 		return Host{}, errors.New("assets: AddHost needs a valid ID")
@@ -796,10 +805,12 @@ func (s *Store) AddHost(h Host) (Host, error) {
 	if err := s.commit(func() { s.hosts = append(s.hosts, h) }); err != nil {
 		return Host{}, err
 	}
-	return h.copyRDP(), nil
+	return h.copyDetails(), nil
 }
 
 // Update replaces the host with h's ID.
+// @version v2026.12.24.001
+// @reason Return a detached copy of the host including folder favorites.
 func (s *Store) Update(h Host) (Host, error) {
 	h.Normalize()
 	if err := h.Validate(); err != nil {
@@ -828,7 +839,7 @@ func (s *Store) Update(h Host) (Host, error) {
 	if err := s.commit(func() { s.hosts[i] = h }); err != nil {
 		return Host{}, err
 	}
-	return h.copyRDP(), nil
+	return h.copyDetails(), nil
 }
 
 // Delete removes the host of id. A host other hosts jump through, or

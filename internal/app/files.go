@@ -405,6 +405,8 @@ type filesState struct {
 	// planning is the transfer being planned, until it is ready, fails or
 	// is canceled (a newer one cancels it too).
 	planning *planRun
+	// favoriteStart is a hint for the first listing, never a shell report.
+	favoriteStart string
 	// noFollow is set when the pane stopped following the terminal, and
 	// followed is the directory it last went to for it
 	noFollow bool
@@ -563,6 +565,8 @@ func filesProtocol(p assets.FileProtocol) sftpsvc.Protocol {
 
 // ensureSFTP opens SFTP on the pane's connection, again after it
 // reconnected.
+// @version v2026.12.24.001
+// @reason Use the favorite as a starting folder only when there is no reported or existing directory.
 func (a *App) ensureSFTP(cn *conn) {
 	s := &cn.fs.remote
 	st := cn.s.Status()
@@ -593,7 +597,7 @@ func (a *App) ensureSFTP(cn *conn) {
 	}
 	s.opening, s.err, s.listErr, s.openErr = true, "", false, nil
 	connects := st.Connects
-	dir, start := s.dir, cn.host.RemoteDir
+	dir, start := s.dir, cmp.Or(cn.fs.favoriteStart, cn.host.RemoteDir)
 	if target != nil {
 		start = ""
 	}

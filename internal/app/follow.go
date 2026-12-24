@@ -250,6 +250,8 @@ func (a *App) followAction(t *layout.Tab, n *layout.Node, cn *conn, m locales.Me
 // has been up a while without saying where it is, and the server could
 // not tell either; or that the server tells, but slowly (probeSlow). The
 // snippet that makes the shell say is a click away.
+// @version v2026.12.24.001
+// @reason Omit the missing-report notice while Files is showing the favorite it opened from.
 func (a *App) noReportView(c *ui.Context, t *layout.Tab, cn *conn, tok theme.Tokens, m locales.Messages) {
 	if !a.following(cn) {
 		return
@@ -265,7 +267,8 @@ func (a *App) noReportView(c *ui.Context, t *layout.Tab, cn *conn, tok theme.Tok
 			return
 		}
 		text, hidden = m.FollowSlow(), &cn.fs.slowHidden
-	} else if lead.cwd != "" {
+	} else if lead.cwd != "" || (lead.start != nil && cn.fs.favoriteStart != "" &&
+		lead.start.favorite == cn.fs.favoriteStart && cn.fs.remote.dir == cn.fs.favoriteStart) {
 		return
 	}
 	if *hidden {

@@ -747,6 +747,7 @@ type App struct {
 	groupHold     focusHold
 	groupDeleting bool
 	groupDelete   string
+	folderForm    *folderFavoriteForm
 	// renaming is the tab rename sheet open, tabRename its tab and name
 	tabRename     *tabRenameForm
 	renaming      bool
@@ -1273,6 +1274,8 @@ func (a *App) open(hostID string, kind layout.Kind, at openAt, from *conn) (int,
 }
 
 // openIn is open, with dir the folder a local terminal starts in.
+// @version v2026.12.24.001
+// @reason Carry the favorite directory into a new following Files pane on the same host.
 func (a *App) openIn(hostID string, kind layout.Kind, at openAt, from *conn, dir string) (int, error) {
 	if kind == layout.Terminal && a.systemDesktop() {
 		// An RDP host's "terminal" is its desktop, here in the Windows client.
@@ -1298,6 +1301,9 @@ func (a *App) openIn(hostID string, kind layout.Kind, at openAt, from *conn, dir
 		return 0, err
 	}
 	c.dockerTarget = target
+	if kind == layout.Files && from != nil && from.host.ID == hostID && from.start != nil && a.following(c) {
+		c.fs.favoriteStart = from.start.favorite
+	}
 	a.place(c, at)
 	return c.id, nil
 }
@@ -1308,7 +1314,9 @@ func (a *App) makeConn(hostID string, kind layout.Kind, link int) (*conn, error)
 	return a.makeConnIn(hostID, kind, link, "")
 }
 
-// makeConnIn is makeConn, with dir the folder a local terminal starts in.
+// makeConnIn is makeConn with an optional local directory or explicit SSH folder favorite.
+// @version v2026.12.24.001
+// @reason Start a favorite in a fresh SSH shell without changing the host defaults.
 func (a *App) makeConnIn(hostID string, kind layout.Kind, link int, dir string) (*conn, error) {
 	if !a.ready() {
 		return nil, keychain.ErrLocked
@@ -1382,7 +1390,15 @@ func (a *App) makeConnIn(hostID string, kind layout.Kind, link int, dir string) 
 			opts.Dir = dir
 		}
 		if !opts.Local && !isStream(h) {
-			c.start = &shellStart{host: h.Tmux, dir: h.TerminalDir, startup: h.Startup}
+			if dir == "" {
+				c.start = &shellStart{host: h.Tmux, dir: h.TerminalDir, startup: h.Startup}
+			} else {
+				// The requested folder replaces the default directory and any
+				// startup or tmux command that might take over this new shell.
+				opts.Dir = ""
+				c.host.Startup = false // no secret needed for a skipped command
+				c.start = &shellStart{favorite: dir}
+			}
 			opts.Start = a.shellStartCmd(c)
 		}
 	}

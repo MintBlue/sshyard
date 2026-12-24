@@ -26,7 +26,9 @@ type cardHover struct {
 
 // hostCardOn shows the card of h beside el, its sidebar item of key, once
 // the pointer has rested on it for hostCardDelay, until it leaves.
-func (a *App) hostCardOn(c *ui.Context, m locales.Messages, tok theme.Tokens, el ui.Element, key string, h assets.Host) {
+// @version v2026.12.24.001
+// @reason Share the hover delay and dismissal behavior with folder favorites.
+func (a *App) hostCardOn(c *ui.Context, m locales.Messages, tok theme.Tokens, el ui.Element, key string, h assets.Host, favorite *assets.FolderFavorite) {
 	if !el.Hovered() {
 		if a.card.key == key {
 			a.card = cardHover{}
@@ -47,13 +49,15 @@ func (a *App) hostCardOn(c *ui.Context, m locales.Messages, tok theme.Tokens, el
 		c.After(wait)
 		return
 	}
-	a.hostCard(c, m, tok, el, h)
+	a.hostCard(c, m, tok, el, h, favorite)
 }
 
 // hostCard is a host's card, beside anchor: who it is, how it is reached
 // and how it is, then its provider, subscription and note. The pointer
 // goes through it.
-func (a *App) hostCard(c *ui.Context, m locales.Messages, tok theme.Tokens, anchor ui.Element, h assets.Host) {
+// @version v2026.12.24.001
+// @reason Use the same card layout for a favorite and show its path and note.
+func (a *App) hostCard(c *ui.Context, m locales.Messages, tok theme.Tokens, anchor ui.Element, h assets.Host, favorite *assets.FolderFavorite) {
 	now := c.Now()
 	ui.Overlay(c, func() {
 		card := ui.Column(c.Key("hostcard")).AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorTopStart).MarginStart(theme.Space(2)).
@@ -61,11 +65,15 @@ func (a *App) hostCard(c *ui.Context, m locales.Messages, tok theme.Tokens, anch
 			Background(tok.Inset).Border(1, tok.GlassEdge).PassThrough().Role(ui.RoleTooltip)
 		tok.Lift.On(card)
 		card.Children(func() {
+			title, subtitle := h.Label(), h.Target()
+			if favorite != nil {
+				title, subtitle = favorite.Name, h.Label()+" · "+h.Target()
+			}
 			ui.Row(c).Gap(10).AlignItems(ui.Center).FillWidth().Children(func() {
 				hostAvatar(c, tok, h, 32)
 				ui.Column(c).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					ui.Text(c, a.pv(h.Label())).FontSize(theme.Body).FontWeight(600).SingleLine()
-					ui.Text(c, a.pv(h.Target())).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
+					ui.Text(c, a.pv(title)).FontSize(theme.Body).FontWeight(600).SingleLine()
+					ui.Text(c, a.pv(subtitle)).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
 				})
 			})
 			ui.Box(c).Height(1).FillWidth().Background(tok.Line)
@@ -79,6 +87,13 @@ func (a *App) hostCard(c *ui.Context, m locales.Messages, tok theme.Tokens, anch
 				})
 			}
 			none := ui.Color{}
+			if favorite != nil {
+				fact(m.KindFolder(), a.pv(favorite.Path), none, 6)
+				if favorite.Note != "" {
+					fact(m.FieldNote(), a.pv(favorite.Note), none, 4)
+				}
+				return
+			}
 			if h.Group != "" {
 				fact(m.FieldGroup(), h.Group, none, 1)
 			}

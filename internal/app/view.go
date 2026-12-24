@@ -15,6 +15,8 @@ func (a *App) View(c *ui.Context) { a.frameView(c, a.main) }
 
 // frameView builds workspace window w (see windows.go): the main one, or
 // another without the sidebar and the settings.
+// @version v2026.12.24.001
+// @reason Present the folder favorite sheet in the active workspace window.
 func (a *App) frameView(c *ui.Context, w *winState) {
 	a.mu.Lock()
 	if w == a.main {
@@ -187,6 +189,7 @@ func (a *App) frameView(c *ui.Context, w *winState) {
 	}
 	a.editorView(c, m)
 	a.groupView(c, m)
+	a.folderFavoriteView(c, m)
 	a.multiSelectView(c, m)
 	a.tabRenameView(c, m)
 	a.snippetSheets(c, m)

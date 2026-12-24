@@ -75,6 +75,8 @@ type shellStart struct {
 	// dir is the folder the shell is taken to as it starts
 	// (Host.TerminalDir), "" for its home
 	dir string
+	// favorite is the explicit directory for a new shell, immutable after creation.
+	favorite string
 	// startup is set when the host's startup commands are typed
 	// (Host.Startup); cleared for a terminal opened without them
 	startup bool
@@ -127,6 +129,8 @@ func tmuxStartCmd(info session.TmuxInfo, err error, mark *tmuxMark, host string,
 }
 
 // shellStartCmd is what c's shell is asked to run as it starts, on client.
+// @version v2026.12.24.001
+// @reason Use shell-aware quoting for a favorite before handing control to the user.
 func (a *App) shellStartCmd(c *conn) func(context.Context, *ssh.Client) string {
 	st := c.start
 	return func(ctx context.Context, client *ssh.Client) string {
@@ -151,6 +155,16 @@ func (a *App) shellStartCmd(c *conn) func(context.Context, *ssh.Client) string {
 		}
 		if returnDirWanted(a.returnDirOn.Load(), connects, back, tmux, ran) {
 			cd = returnDirOn(ctx, client, back, dir)
+		} else if st.favorite != "" && tmux == "" {
+			shell, _ := shellAndHome(ctx, client)
+			cd = returnDirCmd(st.favorite, "", shell)
+			if cd == "" && ctx.Err() == nil {
+				a.post(func() {
+					if a.conns[c.id] == c {
+						a.toastError(locales.In(a.settings.Language).FolderFavoriteShellFailed())
+					}
+				})
+			}
 		}
 		var lines []string
 		if startup {

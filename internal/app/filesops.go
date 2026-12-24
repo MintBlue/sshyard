@@ -115,6 +115,8 @@ func (k *conflictAsk) left() int {
 
 // fileEntries are the context menu of a side: what can be done to the
 // entries chosen, then in the folder.
+// @version v2026.12.24.001
+// @reason Offer a shell shortcut for a single folder on a saved SSH host.
 func (a *App) fileEntries(cn *conn, remote bool, m locales.Messages) []menuEntry {
 	fs := cn.fs
 	sd := fs.side(remote)
@@ -127,6 +129,11 @@ func (a *App) fileEntries(cn *conn, remote bool, m locales.Messages) []menuEntry
 		case !one:
 		case e.IsDir:
 			out = append(out, menuEntry{Icon: icons.OpenFile, Label: m.OpenFolder(), Do: func() { a.goTo(cn, remote, p) }})
+			if remote && cn.dockerTarget == nil && !isTemp(cn.host.ID) {
+				if h, ok := a.store.Get(cn.host.ID); ok && h.SSH() {
+					out = append(out, a.folderFavoriteEntry(h, p, m))
+				}
+			}
 		case isImage(e):
 			out = append(out, menuEntry{Icon: icons.Image, Label: m.PreviewItem(), Key: ui.KeySpace, Disabled: remote && off,
 				Do: func() { a.openPreview(cn, remote, e.Name) }})

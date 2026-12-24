@@ -258,9 +258,17 @@ var renewalMarkWidth = 14 + theme.Space(1)
 // on it shows its card; its latency shows at the end while its actions
 // do not. The item lays its children out reversed, so that
 // the tile it is given (after its label, as a badge) comes first.
+// @version v2026.12.24.001
+// @reason Show an expandable list of saved remote directories under each SSH host.
+// @version v2026.12.24.002
+// @reason Use the shared hover card in host mode for the root row.
 func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix string) {
 	tok := currentTokens(c)
 	label := a.hostRowLabel(h, prefix != "")
+	var folders *bool
+	if h.SSH() && len(h.FolderFavorites) > 0 && !a.multi.on {
+		folders = a.section("folders:" + prefix + h.ID)
+	}
 	it := ui.SidebarItem(c.Key(prefix+h.ID), prefix+h.ID, nil, label).Reverse().Description(a.pv(a.hostTip(m, h))).Drag(dragHost{h.ID})
 	chosen := !a.multi.on && a.selected == prefix+h.ID
 	if chosen {
@@ -297,6 +305,16 @@ func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix 
 					Label(a.statusText(m, h, session.Status{State: st}, c.Now()))
 			}
 		})
+		if folders != nil {
+			arrow, action := icons.GroupClosed, m.ExpandFolderFavorites()
+			if *folders {
+				arrow, action = icons.GroupOpen, m.CollapseFolderFavorites()
+			}
+			if (IconButton{Icon: arrow, Label: action, Size: Tiny}).Clicked(c, "folders") {
+				*folders = !*folders
+			}
+			it.Expanded(*folders)
+		}
 		if a.multi.on {
 			state := pickNone
 			if a.multi.hosts[h.ID] {
@@ -330,7 +348,7 @@ func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix 
 			})
 		})
 	})
-	a.hostCardOn(c, m, tok, it, prefix+h.ID, h)
+	a.hostCardOn(c, m, tok, it, prefix+h.ID, h, nil)
 	switch {
 	case a.multi.on && it.Clicked():
 		a.pickHost(h.ID, !a.multi.hosts[h.ID])
@@ -339,6 +357,9 @@ func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix 
 		a.Connect(h.ID, openAt{})
 	}
 	a.contextMenu(it, func() []menuEntry { return a.hostEntries(m, h) })
+	if folders != nil && *folders {
+		a.folderFavoriteItems(c, m, tok, h, prefix)
+	}
 }
 
 // hostEntries are what can be done with a sidebar host: its context

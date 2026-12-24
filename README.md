@@ -67,6 +67,7 @@ SSHYard is a native desktop SSH / SFTP client for macOS, Windows and Linux, brin
 
 - **File management**
   - SFTP alongside the terminal with directory following, falling back to SCP when the server has no SFTP
+  - Right-click a remote folder to save it under its host in the sidebar. Click the favorite to open a new shell in that folder, skipping startup commands and automatic tmux attachment. With directory following enabled, Files opens at the favorite if the shell’s current directory is unknown.
   - Tabbed built-in editor with a folder tree
   - File access through sudo when you need it
   - Drag-and-drop support and folder transfers; uploads keep permissions and modification times

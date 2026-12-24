@@ -2355,6 +2355,56 @@ func (msgs Messages) AddFavorite() string {
 	return Catalog.Format(msgs.locale, "addFavorite", nil)
 }
 
+// EditFolderFavorite says "Edit Folder Favorite"
+// in the language the app shows.
+func EditFolderFavorite() string { return In(i18n.Locale()).EditFolderFavorite() }
+
+// EditFolderFavorite says "Edit Folder Favorite"
+// in the language of msgs.
+func (msgs Messages) EditFolderFavorite() string {
+	return Catalog.Format(msgs.locale, "editFolderFavorite", nil)
+}
+
+// ExpandFolderFavorites says "Expand favorite folders"
+// in the language the app shows.
+func ExpandFolderFavorites() string { return In(i18n.Locale()).ExpandFolderFavorites() }
+
+// ExpandFolderFavorites says "Expand favorite folders"
+// in the language of msgs.
+func (msgs Messages) ExpandFolderFavorites() string {
+	return Catalog.Format(msgs.locale, "expandFolderFavorites", nil)
+}
+
+// CollapseFolderFavorites says "Collapse favorite folders"
+// in the language the app shows.
+func CollapseFolderFavorites() string { return In(i18n.Locale()).CollapseFolderFavorites() }
+
+// CollapseFolderFavorites says "Collapse favorite folders"
+// in the language of msgs.
+func (msgs Messages) CollapseFolderFavorites() string {
+	return Catalog.Format(msgs.locale, "collapseFolderFavorites", nil)
+}
+
+// FolderFavoriteSaveFailed says "Couldn’t save the folder favorites."
+// in the language the app shows.
+func FolderFavoriteSaveFailed() string { return In(i18n.Locale()).FolderFavoriteSaveFailed() }
+
+// FolderFavoriteSaveFailed says "Couldn’t save the folder favorites."
+// in the language of msgs.
+func (msgs Messages) FolderFavoriteSaveFailed() string {
+	return Catalog.Format(msgs.locale, "folderFavoriteSaveFailed", nil)
+}
+
+// FolderFavoriteShellFailed says "Couldn’t switch to the favorite folder safely. Check the path and the remote shell."
+// in the language the app shows.
+func FolderFavoriteShellFailed() string { return In(i18n.Locale()).FolderFavoriteShellFailed() }
+
+// FolderFavoriteShellFailed says "Couldn’t switch to the favorite folder safely. Check the path and the remote shell."
+// in the language of msgs.
+func (msgs Messages) FolderFavoriteShellFailed() string {
+	return Catalog.Format(msgs.locale, "folderFavoriteShellFailed", nil)
+}
+
 // RemoveFavorite says "Remove from Favorites"
 // in the language the app shows.
 func RemoveFavorite() string { return In(i18n.Locale()).RemoveFavorite() }
