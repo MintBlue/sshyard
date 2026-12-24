@@ -109,17 +109,27 @@ func (a *App) folderFavoriteView(c *ui.Context, m locales.Messages) {
 // @reason Match host rows: a single click selects and a double click opens one shell.
 // @version v2026.12.24.004
 // @reason Offer the same Connect action from the favorite menu and on double click.
+// @version v2026.12.24.005
+// @reason Align the branch with the host tile and indent a smaller star beside each shortcut.
 func (a *App) folderFavoriteItems(c *ui.Context, m locales.Messages, tok theme.Tokens, h assets.Host, prefix string) {
+	branchStart := hostTileStart + hostTileSize/2 - groupGuideInset
 	for i, f := range h.FolderFavorites {
 		key := "folder:" + prefix + h.ID + ":" + f.Path
-		ui.Column(c.Key(key)).PaddingStart(groupIndent).Shrink(0).
+		ui.Column(c.Key(key)).MarginStart(branchStart).PaddingStart(groupIndent).Shrink(0).
 			DrawOver(func(p *ui.Painter, r ui.Rect) { groupGuide(p, r, tok, i == 0, i == len(h.FolderFavorites)-1) }).
 			Children(func() {
 				tip := f.Path
 				if f.Note != "" {
 					tip += "\n" + f.Note
 				}
-				row := ui.SidebarItem(c.Key("shortcut"), key, icons.Star.SVG, a.pv(f.Name)).Description(a.pv(tip))
+				row := ui.SidebarItem(c.Key("shortcut"), key, nil, a.pv(f.Name)).
+					Reverse().Gap(theme.Space(1.5)).Description(a.pv(tip))
+				if a.selected == key {
+					row.Background(tok.Press).TextColor(tok.Text)
+				}
+				row.Children(func() {
+					ui.Icon(c, icons.Star.SVG).Size(Small, Small).Shrink(0).TextColor(tok.Accent)
+				})
 				a.hostCardOn(c, m, tok, row, key, h, &f)
 				connect := func() { a.openFolderFavorite(h.ID, f.Path, m) }
 				if row.DoubleClicked() {

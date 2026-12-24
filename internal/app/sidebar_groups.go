@@ -15,14 +15,18 @@ import (
 // of a host there, so that the guide meets either at its middle.
 const groupRowHeight = 32
 
-// groupIndent is how far in from a group its subgroups and hosts sit: past
-// its arrow and a step past its folder, so that the level shows.
-var groupIndent = 14 + theme.Space(4)
+// The guide runs under the arrow, halfway across the indentation of a branch.
+var (
+	groupGuideInset = theme.Space(2) + 7
+	groupIndent     = 2 * groupGuideInset
+)
 
 // groupTree is a group of the sidebar, as a folder: its header (an arrow,
 // its icon, the folder unless it has its own, its name and how many hosts it holds, its subgroups'
 // included), then while it is open its subgroups and hosts, which a guide
 // on the left joins to it. gap sets it apart from a section above.
+// @version v2026.12.24.001
+// @reason Keep the sidebar row gap between a grouped host and its folder favorites.
 func (a *App) groupTree(c *ui.Context, m locales.Messages, tok theme.Tokens, g string, groups []string, byGroup map[string][]assets.Host, gap bool) {
 	var subs []string
 	count := 0
@@ -69,7 +73,7 @@ func (a *App) groupTree(c *ui.Context, m locales.Messages, tok theme.Tokens, g s
 		branch := func(key string, fn func()) {
 			i++
 			first, last := i == 1, i == n
-			ui.Column(c.Key(key)).PaddingStart(groupIndent).Shrink(0).
+			ui.Column(c.Key(key)).PaddingStart(groupIndent).Gap(theme.Space(0.5)).Shrink(0).
 				DrawOver(func(p *ui.Painter, r ui.Rect) { groupGuide(p, r, tok, first, last) }).Children(fn)
 		}
 		for _, sub := range subs {
@@ -91,8 +95,10 @@ func (a *App) groupTree(c *ui.Context, m locales.Messages, tok theme.Tokens, g s
 // hosts: down its whole height, from just under the group's arrow for the
 // first, and for the last down to the middle of its first row and into it,
 // round at the turn.
+// @version v2026.12.24.001
+// @reason Share the guide inset so folder branches can align with their host tile.
 func groupGuide(p *ui.Painter, r ui.Rect, tok theme.Tokens, first, last bool) {
-	x := r.X + theme.Space(2) + 7 // under the group's arrow
+	x := r.X + groupGuideInset
 	top := r.Y - theme.Space(0.5) // across the gap above it
 	if first {
 		top -= theme.Space(1.5)

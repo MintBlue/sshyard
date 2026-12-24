@@ -250,6 +250,11 @@ const hostActionsWidth = 2*24 + 2 + 4
 // actions.
 var renewalMarkWidth = 14 + theme.Space(1)
 
+// Keep the tile column fixed, with a small gutter on either side of the disclosure.
+const hostTileSize = 20
+
+var hostTileStart = (IconButton{Size: Tiny}).width() + theme.Space(2)
+
 // hostItem is a host of the sidebar: its tile, then its name, and while
 // the pointer is over it or it is chosen, what to do with it at the end
 // (files, and the rest in its menu, as on a right click; a double click
@@ -262,6 +267,8 @@ var renewalMarkWidth = 14 + theme.Space(1)
 // @reason Show an expandable list of saved remote directories under each SSH host.
 // @version v2026.12.24.002
 // @reason Use the shared hover card in host mode for the root row.
+// @version v2026.12.24.003
+// @reason Reserve the same disclosure column for hosts with and without folder favorites.
 func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix string) {
 	tok := currentTokens(c)
 	label := a.hostRowLabel(h, prefix != "")
@@ -296,10 +303,13 @@ func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix 
 	case marks > 0:
 		it.Padding(theme.Space(1.5), marks+theme.Space(3), theme.Space(1.5), theme.Space(2))
 	}
+	if !a.multi.on {
+		it.PaddingStart(hostTileStart)
+	}
 	it.Children(func() {
 		// Laid out reversed: the check box comes before the tile.
 		ui.Box(c.Key("avatar")).Shrink(0).Children(func() {
-			hostAvatar(c, tok, h, 20)
+			hostAvatar(c, tok, h, hostTileSize)
 			if st, ok := a.hostState(h.ID); ok {
 				dot(c, stateColor(tok, st)).Absolute().Top(-2).Right(-2).Border(1.5, tok.Sidebar).Size(9, 9).Radius(4.5).
 					Label(a.statusText(m, h, session.Status{State: st}, c.Now()))
@@ -310,7 +320,8 @@ func (a *App) hostItem(c *ui.Context, m locales.Messages, h assets.Host, prefix 
 			if *folders {
 				arrow, action = icons.GroupOpen, m.CollapseFolderFavorites()
 			}
-			if (IconButton{Icon: arrow, Label: action, Size: Tiny}).Clicked(c, "folders") {
+			button := IconButton{Icon: arrow, Label: action, Size: Tiny}
+			if button.Show(c, "folders").Absolute().Start(theme.Space(1)).Top(theme.Space(1.5)).Clicked() {
 				*folders = !*folders
 			}
 			it.Expanded(*folders)
